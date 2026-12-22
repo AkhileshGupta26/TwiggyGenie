@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TOKEN_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        value: file:./data/twiggy.db
+      - key: ORDER_SIM_INTERVAL_MS
+        value: "12000"
+      # Set ONE of these in Render Dashboard -> Environment (do not commit secrets!)
+      # - key: GEMINI_API_KEY
+      #   sync: false
+      # - key: GROQ_API_KEY
+      #   sync: false
+      # - key: OPENAI_API_KEY
+      #   sync: false
+      # - key: OPENROUTER_API_KEY
+      #   sync: false
