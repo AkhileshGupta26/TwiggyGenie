@@ -11,6 +11,8 @@ import {
   History,
   ShieldCheck,
   Loader2,
+  ShoppingBag,
+  X,
 } from 'lucide-react';
 import { api, getStoredToken, setStoredToken, streamChat } from './api';
 import type {
@@ -32,37 +34,6 @@ import { GroupOrderView } from './components/GroupOrderView';
 import { VoiceControls, speakReply } from './components/VoiceControls';
 
 const SESSION_ID = 'default';
-
-function renderMarkdownLight(text: string) {
-  const lines = text.split('\n');
-  return lines.map((line, i) => {
-    // Parse inline bold & code safely without dangerouslySetInnerHTML
-    const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
-    const rendered = parts.map((p, idx) => {
-      if (p.startsWith('**') && p.endsWith('**')) {
-        return <strong key={idx} className="font-bold text-stone-900">{p.slice(2, -2)}</strong>;
-      }
-      if (p.startsWith('`') && p.endsWith('`')) {
-        return (
-          <code key={idx} className="font-mono text-[11px] bg-stone-100 px-1.5 py-0.5 rounded text-orange-800">
-            {p.slice(1, -1)}
-          </code>
-        );
-      }
-      return <span key={idx}>{p}</span>;
-    });
-
-    if (line.startsWith('- ')) {
-      return (
-        <div key={i} className="flex gap-2 pl-1 my-0.5">
-          <span className="text-orange-500 font-bold">•</span>
-          <span>{rendered.slice(0)}{/* already includes leading "- ", strip below */}</span>
-        </div>
-      );
-    }
-    return <p key={i} className={line.trim() === '' ? 'h-1.5' : 'leading-relaxed'}>{rendered}</p>;
-  });
-}
 
 function formatMessage(text: string) {
   const lines = text.split('\n');
@@ -120,10 +91,8 @@ export function App() {
 
   const [showProfile, setShowProfile] = useState(false);
   const [showMcp, setShowMcp] = useState(false);
+  const [showMobileCart, setShowMobileCart] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
-
-  // Silence unused helper warning
-  void renderMarkdownLight;
 
   const hydrateUserData = async () => {
     const [cartRes, ordersRes, suggRes, chatRes] = await Promise.all([
@@ -413,6 +382,20 @@ export function App() {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={() => setShowMobileCart(true)}
+            className="lg:hidden relative inline-flex items-center justify-center p-2 rounded-xl border border-stone-200 bg-white hover:bg-orange-50 text-stone-700 cursor-pointer"
+            aria-label="Open live cart"
+          >
+            <ShoppingBag className="w-4 h-4" />
+            {cart && cart.item_count > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-orange-600 text-white text-[10px] font-bold flex items-center justify-center">
+                {cart.item_count}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowMcp(true)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold cursor-pointer"
           >
@@ -658,6 +641,55 @@ export function App() {
 
       {showMcp && token && (
         <McpConnectModal token={token} onClose={() => setShowMcp(false)} />
+      )}
+
+      {/* Mobile / Tablet Slide-Over Live Cart Drawer */}
+      {showMobileCart && (
+        <div className="lg:hidden fixed inset-0 z-50 flex justify-end">
+          <div
+            className="absolute inset-0 bg-stone-900/40 backdrop-blur-xs"
+            onClick={() => setShowMobileCart(false)}
+          />
+          <div className="relative w-full max-w-[360px] h-full bg-white shadow-2xl flex flex-col">
+            <div className="px-4 py-2 border-b border-stone-100 bg-stone-50 flex items-center justify-between shrink-0">
+              <span className="text-xs font-bold text-stone-600">Cart & Checkout</span>
+              <button
+                type="button"
+                onClick={() => setShowMobileCart(false)}
+                className="p-1.5 rounded-lg hover:bg-stone-200 text-stone-600 cursor-pointer"
+                aria-label="Close cart"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0">
+              <CartPanel
+                user={user}
+                cart={cart}
+                onCartChange={setCart}
+                onOrderPlaced={(ord) => {
+                  setShowMobileCart(false);
+                  setOrders((prev) => [ord, ...prev.filter((o) => o.id !== ord.id)]);
+                  setTab('chat');
+                  setMessages((prev) => [
+                    ...prev,
+                    {
+                      id: `placed_${ord.id}`,
+                      role: 'assistant',
+                      content: `Order **${ord.id}** placed with **${ord.restaurant_name}** for **₹${ord.total}**! Live status updates will stream right below.`,
+                      order_card: ord,
+                      created_at: new Date().toISOString(),
+                    },
+                  ]);
+                }}
+                onOpenProfile={() => {
+                  setShowMobileCart(false);
+                  setShowProfile(true);
+                }}
+              />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
