@@ -7,9 +7,10 @@
 
 ## Live Demo & Quick Start
 
+- **Live Web App:** https://twiggy-genie-r3dt.onrender.com
+- **Live MCP Endpoint (Streamable HTTP):** `https://twiggy-genie-r3dt.onrender.com/mcp` (per-user `Authorization: Bearer <token>`)
+- **Live Health Check:** https://twiggy-genie-r3dt.onrender.com/health
 - **Local Web App & API:** `http://localhost:3001` (single Express server serving the built React UI, REST API, and `/mcp`)
-- **MCP Endpoint:** `POST /mcp` (Streamable HTTP, per-user `Authorization: Bearer <token>`)
-- **Health Check:** `GET /health`
 
 ### Test Logins (pre-seeded automatically)
 
@@ -28,7 +29,7 @@
 Automated evaluators and MCP clients can create a fresh isolated user with any dietary/allergen profile in one call:
 
 ```bash
-curl -X POST http://localhost:3001/api/eval/token \
+curl -X POST https://twiggy-genie-r3dt.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{
     "diet": "veg",
