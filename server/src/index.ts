@@ -16,6 +16,16 @@ import { CommerceError } from './types.js';
 export function createApp() {
   const app = express();
 
+  // Lightweight security headers (no extra dependency needed)
+  app.disable('x-powered-by');
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Permissions-Policy', 'microphone=(self)');
+    next();
+  });
+
   app.use(
     cors({
       origin: (origin, cb) => {

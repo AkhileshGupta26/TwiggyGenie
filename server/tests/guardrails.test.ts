@@ -254,3 +254,12 @@ test('Remote Streamable HTTP /mcp end-to-end with POST /api/eval/token and offic
 
   await client.close();
 });
+
+test('HTTP security headers are set and X-Powered-By is removed', async () => {
+  const res = await fetch(`${baseUrl}/health`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(res.headers.get('x-frame-options'), 'DENY');
+  assert.equal(res.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(res.headers.get('x-powered-by'), null);
+});
