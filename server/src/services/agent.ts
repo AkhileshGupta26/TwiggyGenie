@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { generateId } from '../lib/auth.js';
+import { fetchWithRetry } from '../lib/retry.js';
 import { executeTwiggyTool } from '../mcp/server.js';
 import { listOrders, viewCart } from './commerce.js';
 import type { ToolTraceEntry, UserProfile } from '../types.js';
@@ -265,7 +266,7 @@ async function callOpenAiCompatible(
   completionTokens: number;
   rawMessage: Record<string, unknown>;
 }> {
-  const res = await fetch(`${baseUrl}/chat/completions`, {
+  const res = await fetchWithRetry(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -345,7 +346,7 @@ async function callGemini(
 }> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  const res = await fetch(url, {
+  const res = await fetchWithRetry(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({

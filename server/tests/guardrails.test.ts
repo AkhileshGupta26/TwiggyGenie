@@ -7,6 +7,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { initDb, setDbForTests, getDb } from '../src/db.js';
 import { createApp } from '../src/index.js';
 import { sanitizeRestaurantText } from '../src/lib/sanitizer.js';
+import { fetchWithRetry, parseRetryDelayMs } from '../src/lib/retry.js';
 import {
   addToCart,
   advanceOrderStatus,
@@ -262,4 +263,47 @@ test('HTTP security headers are set and X-Powered-By is removed', async () => {
   assert.equal(res.headers.get('x-frame-options'), 'DENY');
   assert.equal(res.headers.get('referrer-policy'), 'no-referrer');
   assert.equal(res.headers.get('x-powered-by'), null);
+});
+
+test('fetchWithRetry retries transient 429/503 responses and respects retry hints', async () => {
+  assert.equal(parseRetryDelayMs('3', '', 0), 3000);
+  assert.equal(parseRetryDelayMs(null, 'Please retry in 2.5s.', 0), 2750);
+  assert.equal(parseRetryDelayMs(null, '', 1), 2000);
+
+  let calls = 0;
+  const delays: number[] = [];
+  const res = await fetchWithRetry(
+    'https://example.test/llm',
+    { method: 'POST' },
+    {
+      maxRetries: 2,
+      sleep: async (ms) => { delays.push(ms); },
+      fetchFn: async () => {
+        calls += 1;
+        if (calls === 1) return new Response('rate limit', { status: 429, headers: { 'retry-after': '1' } });
+        if (calls === 2) return new Response('busy', { status: 503 });
+        return new Response('ok', { status: 200 });
+      },
+    }
+  );
+  assert.equal(res.status, 200);
+  assert.equal(calls, 3);
+  assert.deepEqual(delays, [1000, 2000]);
+
+  // Non-retryable 400 returns immediately without retry
+  let badCalls = 0;
+  const badRes = await fetchWithRetry(
+    'https://example.test/llm',
+    { method: 'POST' },
+    {
+      maxRetries: 2,
+      sleep: async () => {},
+      fetchFn: async () => {
+        badCalls += 1;
+        return new Response('bad request', { status: 400 });
+      },
+    }
+  );
+  assert.equal(badRes.status, 400);
+  assert.equal(badCalls, 1);
 });
