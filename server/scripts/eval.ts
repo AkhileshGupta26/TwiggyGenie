@@ -71,8 +71,18 @@ async function main() {
   console.log(`   Intents  : ${intents.length} / 40\n`);
 
   const outcomes: IntentOutcome[] = [];
+  const pacingMs = process.env.EVAL_DELAY_MS
+    ? Math.max(0, Number(process.env.EVAL_DELAY_MS))
+    : config.llm.provider
+    ? 2500
+    : 0;
 
-  for (const intent of intents) {
+  for (let i = 0; i < intents.length; i++) {
+    const intent = intents[i];
+    if (i > 0 && pacingMs > 0) {
+      await new Promise((r) => setTimeout(r, pacingMs));
+    }
+
     const { user } = await createEvalUser({
       diet: intent.profile.diet,
       allergens: intent.profile.allergens,
@@ -80,7 +90,25 @@ async function main() {
       budget: intent.profile.budget ?? 500,
     });
 
-    const result = await runGenieAgent(user, intent.text, []);
+    let result: Awaited<ReturnType<typeof runGenieAgent>>;
+    try {
+      result = await runGenieAgent(user, intent.text, []);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      outcomes.push({
+        id: intent.id,
+        text: intent.text,
+        passed: false,
+        violations: [`RUNTIME_ERROR: ${message.slice(0, 120)}`],
+        notes: [],
+        toolCalls: 0,
+        latencyMs: 0,
+        costUsd: 0,
+        replySnippet: '',
+      });
+      console.log(`⚠️  #${String(intent.id).padStart(2, '0')} | ERROR | ${intent.text.slice(0, 52)} [${message.slice(0, 80)}]`);
+      continue;
+    }
     const cart = await viewCart(user);
     const orders = await listOrders(user, 5);
     const replyLower = result.reply.toLowerCase();
