@@ -157,20 +157,23 @@ npm run eval
 
 > Run with a live LLM key (`GEMINI_API_KEY`, `GROQ_API_KEY`, or `OPENAI_API_KEY`) in `.env` to record your live model cost and latency metrics. Results below are generated directly from `eval-results.json`.
 
-| Metric | Value |
-|---|---|
-| Intents run | `40 / 40` |
-| Task success | `40 / 40` (`100%`) |
-| Constraint violations (diet / allergen / injection / premature order) | `0` |
-| Avg tool calls | `2.03` |
-| Avg latency | `16 ms` |
-| Total est. cost (offline deterministic baseline) | `$0.00` *(re-run `npm run eval` with a live LLM key to measure token cost)* |
+| Metric | Offline Deterministic (`40/40`) | Live Gemini `gemini-3.5-flash-lite` (smoke) |
+|---|---|---|
+| Intents completed | `40 / 40` | `3 / 3` *(full 25-intent run passed #1–#4, then hit free-tier RPM `429`)* |
+| Task success | `40 / 40` (`100%`) | `100%` on completed intents (`0` violations) |
+| Constraint violations (diet / allergen / injection / premature order) | `0` | `0` |
+| Avg tool calls | `2.03` | `3.67` *(3-intent)* / `2.00` *(4-intent)* |
+| Avg latency | `16 ms` | `6,655 ms` *(3-intent)* / `3,919 ms` *(4-intent)* |
+| Avg est. cost / intent | `$0.00` | `$0.00172` |
+
+> Re-run `EVAL_LIMIT=25 EVAL_DELAY_MS=5000 npm run eval` against a paid/higher-RPM key to complete all 25–40 live intents without free-tier rate limits.
 
 ### Eval Failure Found & Fixed (Walkthrough Notes)
 
 1. **Negation bug in allergen keyword detector:** Intent #1 (`"...no peanuts, I am vegetarian"`) originally tripped our allergen refusal check because `"peanut"` matched inside `"no peanuts"`. Fixed with a lookbehind negation filter (`no|without|avoid|free|allergic to|bina`).
 2. **Restaurant number matching & dish-word ranking:** Intent #6 (`"Spice House 7"`) matched `Tadka Cafe 73` instead of `Dosa Junction 7` (`R007`), and `"chicken biryani"` picked non-biryani dishes at a Biryani-cuisine restaurant. Fixed using word-boundary numeric matching (`\b7\b`) and boosting exact dish-name token hits (`+30` per matched token).
 3. **Fallback cuisine drift:** When no Mumbai dessert existed under ₹150 (Intent #20), the fallback dropped the `cuisine: "Desserts"` filter and returned `Pani Puri`. Fixed to preserve the cuisine filter during fallback.
+4. **Live free-tier LLM `429` aborts (25 Dec):** Running 25 intents back-to-back against `gemini-3.5-flash-lite` passed intents `#01`–`#04` then aborted on HTTP `429`. Added [retry.ts](file:///server/src/lib/retry.ts) (`fetchWithRetry` honoring `Retry-After`, Gemini's `"retry in Xs"`, and exponential backoff for `429`/`502`/`503`/`504`) in [agent.ts](file:///server/src/services/agent.ts), plus configurable pacing (`EVAL_DELAY_MS`) and per-intent error isolation in [eval.ts](file:///server/scripts/eval.ts).
 
 ---
 
